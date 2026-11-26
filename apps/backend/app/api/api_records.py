@@ -28,13 +28,14 @@ records_router = APIRouter(
 )
 def get_records_list(
 	session: SessionDatabase,
+	current_user: CurrentUser,
 	limit: int = Query(20, title='Количество записей (по умолчанию 20)'),
 	offset: int = Query(0, title='Величина отступа (по умолчанию  0)'),
 	author: str = Query(None, title='Фильтр по юзернейму автора'),
 	course: str = Query(None, title='Фильтр по курсу'),
 ) -> schema.RecordsListResponse:
 	return records_service.get_records_list(
-		session=session, limit=limit, offset=offset, course=course, author=author
+		session=session, limit=limit, offset=offset, course=course, author=current_user.username
 	)
 
 
@@ -78,12 +79,15 @@ def create_record(
 	},
 )
 def get_record(
+	current_user: CurrentUser,
 	session: SessionDatabase,
 	id: int = Path(..., title='Идентификатор записи для чтения'),
 ) -> schema.RecordResponse:
 	record = records_service.get_record_by_id(session=session, id=id)
 
 	if not record:
+		raise NotFoundHTTPException
+	if record.author_id != current_user.username:
 		raise NotFoundHTTPException
 
 	return schema.RecordResponse.model_validate(record)

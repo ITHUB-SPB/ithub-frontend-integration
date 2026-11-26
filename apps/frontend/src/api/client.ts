@@ -1,59 +1,22 @@
-import fetcher from "./fetcher"
+import fetcher from './fetcher'
+export type User = { username: string; role: 'user' | 'admin' }
+export type Course = { id: string; title: string; records_count: number }
+export type RecordItem = { id: number; course: Course; author: User; created_at: string }
+type Auth = { accessToken: string | null }
+const authHeaders = ({ accessToken }: Auth) => accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
 
-const allRecordsFn = async ({
-    accessToken,
-    authorId
-}: {
-    accessToken: string | null,
-    authorId: string | null
-}) => {
-    const headers = {
-        "Content-Type": "application/json"
-    } as const
-
-    if (accessToken) {
-        Object.assign(headers, { "Authorization": `Bearer ${accessToken}` })
-    }
-
-    const searchParams = {}
-
-    if (authorId) {
-        Object.assign(searchParams, { "author_id": authorId })
-    }
-
-    return fetcher({
-        path: "/records",
-        headers,
-        method: "get",
-        searchParams
-    })
-}
+const allRecordsFn = ({ accessToken, authorId }: Auth & { authorId: string | null }) => fetcher<{ records: RecordItem[]; records_count: number }>({ path: '/records', headers: authHeaders({ accessToken }), searchParams: authorId ? { author: authorId } : {} })
+const getRecord = ({ accessToken, id }: Auth & { id: number }) => fetcher<RecordItem>({ path: `/records/${id}`, headers: authHeaders({ accessToken }) })
 
 const getMeFn = async ({
     accessToken,
-}: {
-    accessToken: string | null,
-}): Promise<{ username: string, role: "user" | "admin" }> => {
-    const headers = {
-        "Content-Type": "application/json"
-    } as const
-
-    if (accessToken) {
-        Object.assign(headers, { "Authorization": `Bearer ${accessToken}` })
-    }
-
-    return fetcher({
-        path: "/auth/me",
-        headers,
-        method: "get",
-    })
-}
+}: Auth): Promise<User> => fetcher<User>({ path: '/auth/me', headers: authHeaders({ accessToken }) })
 
 const loginFn = async ({
     username,
     password
 }: { username: string, password: string }): Promise<{ access_token: string }> => {
-    return fetcher({
+    return fetcher<{ access_token: string }>({
         path: "/auth/login",
         method: "post",
         headers: {
@@ -73,13 +36,14 @@ const loginFn = async ({
 
 export default {
     records: {
-        all: allRecordsFn,
-        create: null,
-        delete: null,
+        all: allRecordsFn, get: getRecord,
+        create: ({ accessToken, course_id }: Auth & { course_id: string }) => fetcher<RecordItem>({ path: '/records', method: 'post', headers: { ...authHeaders({ accessToken }), 'Content-Type': 'application/json' }, body: JSON.stringify({ course_id }) }),
+        delete: ({ accessToken, id }: Auth & { id: number }) => fetcher<void>({ path: `/records/${id}`, method: 'delete', headers: authHeaders({ accessToken }) }),
     },
     auth: {
         login: loginFn,
-        register: null,
+        register: ({ username, password }: { username: string; password: string }) => fetcher<void>({ path: '/auth', method: 'post', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }),
         me: getMeFn
-    }
+    },
+    courses: () => fetcher<Course[]>({ path: '/courses' })
 }

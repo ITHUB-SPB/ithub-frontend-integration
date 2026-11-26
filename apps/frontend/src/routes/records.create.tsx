@@ -1,0 +1,6 @@
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import apiClient, { Course } from '#/api/client'
+export const Route = createFileRoute('/records/create')({ beforeLoad: ({ context }) => { if (!context.accessToken) throw redirect({ to: '/login' }) }, component: Create })
+function Create() { const { accessToken } = Route.useRouteContext(); const navigate = Route.useNavigate(); const [courses, setCourses] = useState<Course[]>([]); const [error, setError] = useState(''); const [loading, setLoading] = useState(false); useEffect(() => { apiClient.courses().then(setCourses).catch(e => setError(e.message)) }, [])
+ return <main className="container"><h1>Новая заявка</h1><form onSubmit={async e => { e.preventDefault(); const course_id = String(new FormData(e.currentTarget).get('course_id')); setLoading(true); try { await apiClient.records.create({ accessToken, course_id }); await navigate({ to: '/records' }) } catch (err) { setError((err as Error).message) } finally { setLoading(false) } }}><select name="course_id" required><option value="">Выберите курс</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select><button disabled={loading}>{loading ? 'Загрузка...' : 'Создать'}</button>{error && <p role="alert">{error}</p>}</form></main> }

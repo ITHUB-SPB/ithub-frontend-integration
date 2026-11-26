@@ -1,49 +1,18 @@
 const baseUrl = 'http://127.0.0.1:8000'
 
-type ContentType = "x-www-form-urlencoded" | "json"
-
-type Headers = {
-    Authorization?: `Bearer ${string}`;
-    "Content-Type"?: `application/${ContentType}`;
-}
-
+type Headers = Record<string, string>
 type SearchParams = Record<string, string | number>
+type SearchParams = Record<string, string | number>
+type GetOrDeleteOptions = { path: `/${string}`; headers?: Headers; method?: 'get' | 'delete'; searchParams?: SearchParams }
+type FormPostOptions = { path: `/${string}`; method: 'post'; headers: Headers & { 'Content-Type': 'application/x-www-form-urlencoded' }; body: URLSearchParams; searchParams?: SearchParams }
+type JsonPostOptions = { path: `/${string}`; method: 'post'; headers: Headers & { 'Content-Type': 'application/json' }; body: string; searchParams?: SearchParams }
+type FetcherOptions = GetOrDeleteOptions | FormPostOptions | JsonPostOptions
 
-type FetcherOptions = {
-    path: `/${string}`;
-    headers: Headers;
-    method: 'get' | 'post';
-    body?: string | URLSearchParams;
-    searchParams?: SearchParams
-}
-
-export default async ({ path, headers, method, body, searchParams = {} }: FetcherOptions) => {
-    try {
-        const url = new URL(path, baseUrl)
-
-        for (const [param, value] of Object.entries(searchParams)) {
-            url.searchParams.append(param, String(value))
-        }
-
-        const requestInit = {
-            credentials: 'include',
-            method,
-            headers
-        } as RequestInit
-
-        if (body) {
-            Object.assign(requestInit, { body })
-        }
-
-        const response = await fetch(url.toString(), requestInit)
-
-        if (!response.ok) {
-            throw new Error('Сетевая ошибка')
-        }
-
-        return await response.json()
-    } catch (error) {
-        console.error(error)
-        throw error
-    }
+export default async function fetcher<T>({ path, headers = {}, method = 'get', body, searchParams = {} }: FetcherOptions): Promise<T> {
+    const url = new URL(path, baseUrl)
+    Object.entries(searchParams).forEach(([param, value]) => url.searchParams.set(param, String(value)))
+    const response = await fetch(url, { credentials: 'include', method, headers, body })
+    if (!response.ok) throw new Error((await response.text()) || `Ошибка сервера (${response.status})`)
+    if (response.status === 204) return undefined as T
+    return response.json() as Promise<T>
 }
