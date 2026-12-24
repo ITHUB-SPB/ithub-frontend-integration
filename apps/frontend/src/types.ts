@@ -1,42 +1,55 @@
+export type Course = {
+  id: string;
+  title: string;
+};
+
+export type User = {
+  username: string;
+  role: "user" | "admin";
+};
+
 export type RecordItem = {
-    id: string
-    course: {
-        id: string,
-        title: string
-    }
-    author: {
-        username: string,
-        role: 'user'
-    }
-    created_at: string
-}
+  id: number;
+  created_at: string;
+  course: Course;
+  author: User;
+};
 
 export type RecordsAll = {
-    data: RecordItem[],
-    data_count: number
-}
-
-export type RecordQueryParams = {
-    accessToken: string | null;
-    authorId: string | null;
-}
-
-export type UserSearch = {
-    username?: string
-}
+  data: RecordItem[];
+  data_count: number;
+};
 
 export type LoginResultData = {
-    data: {
-        access_token: string;
-    };
-}
+  access_token: string;
+  token_type: "bearer";
+};
 
-export type GetMeResultData = {
-    username: string,
-    role: "user" | "admin"
-}
+export type GetMeResultData = User;
+
+export type RegisterResultData = void;
+
+export type RecordCreateData = {
+  course_id: string;
+};
+
+export type RecordQueryParams = {
+  accessToken?: string | null;
+  author?: string | null;
+};
 
 export type LoginMutationParams = {
-    username: string;
-    password: string;
-}
+  username: string;
+  password: string;
+};
+
+export type RegisterMutationParams = LoginMutationParams;
+
+export type CreateRecordMutationParams = RecordCreateData & {
+  accessToken: string;
+};
+
+export type DeleteRecordMutationParams = {
+  id: number;
+  accessToken: string;
+};

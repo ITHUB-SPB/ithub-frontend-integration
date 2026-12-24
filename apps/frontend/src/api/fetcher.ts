@@ -1,49 +1,73 @@
-const baseUrl = 'http://127.0.0.1:8000'
+const baseUrl = "http://127.0.0.1:8000";
 
-type ContentType = "x-www-form-urlencoded" | "json"
+type ContentType = "application/json" | "application/x-www-form-urlencoded";
 
 type Headers = {
-    Authorization?: `Bearer ${string}`;
-    "Content-Type"?: `application/${ContentType}`;
-}
+  Authorization?: `Bearer ${string}`;
+  "Content-Type"?: ContentType;
+};
 
-type SearchParams = Record<string, string | number>
+type SearchParams = Record<string, string | number>;
 
 type FetcherOptions = {
-    path: `/${string}`;
-    headers: Headers;
-    method: 'get' | 'post';
-    body?: string | URLSearchParams;
-    searchParams?: SearchParams
+  path: `/${string}`;
+  headers?: Headers;
+  method: "get" | "post" | "delete";
+  body?: string | URLSearchParams;
+  searchParams?: SearchParams;
+};
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 
-export default async <ResultType = void>({ path, headers, method, body, searchParams = {} }: FetcherOptions): Promise<ResultType> => {
+export default async <ResultType = void>({
+  path,
+  headers = {},
+  method,
+  body,
+  searchParams = {},
+}: FetcherOptions): Promise<ResultType> => {
+  const url = new URL(path, baseUrl);
+
+  for (const [param, value] of Object.entries(searchParams)) {
+    url.searchParams.append(param, String(value));
+  }
+
+  const response = await fetch(url.toString(), {
+    method: method.toUpperCase(),
+    headers,
+    body,
+  });
+
+  if (!response.ok) {
+    let message = "Произошла ошибка при выполнении запроса";
+
     try {
-        const url = new URL(path, baseUrl)
+      const errorData: { detail?: string } = await response.json();
+      message = errorData.detail ?? message;
+    } catch {}
 
-        for (const [param, value] of Object.entries(searchParams)) {
-            url.searchParams.append(param, String(value))
-        }
+    throw new ApiError(message, response.status);
+  }
 
-        const requestInit = {
-            credentials: 'include',
-            method,
-            headers
-        } as RequestInit
+  if (
+    response.status === 204 ||
+    response.headers.get("content-length") === "0"
+  ) {
+    return undefined as ResultType;
+  }
+  const responseText = await response.text();
 
-        if (body) {
-            Object.assign(requestInit, { body })
-        }
+  if (!responseText) {
+    return undefined as ResultType;
+  }
 
-        const response = await fetch(url.toString(), requestInit)
-
-        if (!response.ok) {
-            throw new Error('Сетевая ошибка')
-        }
-
-        return await response.json()
-    } catch (error) {
-        console.error(error)
-        throw error
-    }
-}
+  return JSON.parse(responseText) as ResultType;
+};

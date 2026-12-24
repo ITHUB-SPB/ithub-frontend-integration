@@ -4,7 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import api_auth, api_courses, api_records
 from app.config import settings
 
-app = FastAPI(debug=settings.DEBUG, title='InDreams', description='InDreams API')
+app = FastAPI(debug=settings.DEBUG, title='InDreams',
+              description='InDreams API')
 
 app.add_middleware(
     CORSMiddleware,

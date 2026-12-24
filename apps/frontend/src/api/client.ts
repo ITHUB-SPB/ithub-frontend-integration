@@ -1,87 +1,118 @@
-import fetcher from "./fetcher"
-import type { RecordsAll, LoginResultData, GetMeResultData } from "#/types"
+import fetcher from "./fetcher";
 
-const allRecordsFn = async ({
-    accessToken,
-    authorId
+import type {
+  Course,
+  RecordsAll,
+  RecordItem,
+  LoginResultData,
+  GetMeResultData,
+  RegisterResultData,
+  LoginMutationParams,
+  RegisterMutationParams,
+  RecordQueryParams,
+  CreateRecordMutationParams,
+  DeleteRecordMutationParams,
+} from "#/types";
+
+type AuthHeaders = {
+  Authorization?: `Bearer ${string}`;
+};
+
+const authHeaders = (accessToken?: string | null): AuthHeaders => ({
+  ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+});
+
+const recordsAllFn = ({ accessToken, author }: RecordQueryParams = {}) =>
+  fetcher<RecordsAll>({
+    path: "/records/",
+    method: "get",
+    headers: authHeaders(accessToken),
+    searchParams: author ? { author } : {},
+  });
+
+const recordGetFn = ({
+  id,
+  accessToken,
 }: {
-    accessToken: string | null,
-    authorId: string | null
+  id: number;
+  accessToken?: string | null;
 }) => {
-    const headers = {
-        "Content-Type": "application/json"
-    } as const
+  return fetcher<RecordItem>({
+    path: `/records/${id}`,
+    method: "get",
+    headers: authHeaders(accessToken),
+  });
+};
 
-    if (accessToken) {
-        Object.assign(headers, { "Authorization": `Bearer ${accessToken}` })
-    }
+const recordCreateFn = ({
+  course_id,
+  accessToken,
+}: CreateRecordMutationParams) =>
+  fetcher<RecordItem>({
+    path: "/records/",
+    method: "post",
+    headers: {
+      ...authHeaders(accessToken),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ course_id }),
+  });
 
-    const searchParams = {}
+const recordDeleteFn = ({ id, accessToken }: DeleteRecordMutationParams) => {
+  return fetcher<void>({
+    path: `/records/${id}`,
+    method: "delete",
+    headers: authHeaders(accessToken),
+  });
+};
 
-    if (authorId) {
-        Object.assign(searchParams, { "author_id": authorId })
-    }
+const coursesAllFn = () =>
+  fetcher<Course[]>({
+    path: "/courses/",
+    method: "get",
+  });
 
-    return fetcher<RecordsAll>({
-        path: "/records",
-        headers,
-        method: "get",
-        searchParams
-    })
-}
+const getMeFn = ({ accessToken }: { accessToken: string }) => {
+  return fetcher<GetMeResultData>({
+    path: "/auth/me",
+    method: "get",
+    headers: authHeaders(accessToken),
+  });
+};
 
-const getMeFn = async ({
-    accessToken,
-}: {
-    accessToken: string | null,
-}): Promise<GetMeResultData> => {
-    const headers = {
-        "Content-Type": "application/json"
-    } as const
-
-    if (accessToken) {
-        Object.assign(headers, { "Authorization": `Bearer ${accessToken}` })
-    }
-
-    return fetcher<GetMeResultData>({
-        path: "/auth/me",
-        headers,
-        method: "get",
-    })
-}
-
-const loginFn = async ({
-    username,
-    password
-}: { username: string, password: string }): Promise<LoginResultData> => {
-    const result = await fetcher<LoginResultData>({
-        path: "/auth/login",
-        method: "post",
-        headers: {
-            "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: new URLSearchParams({
-            username,
-            password
-        })
-    })
-
-    if (!result.data.access_token) {
-        throw new Error('No access token provided')
-    }
-
-    return result
-}
+const loginFn = ({ username, password }: LoginMutationParams) => {
+  return fetcher<LoginResultData>({
+    path: "/auth/login",
+    method: "post",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ username, password }),
+  });
+};
+const registerFn = ({ username, password }: RegisterMutationParams) =>
+  fetcher<void>({
+    path: "/auth/",
+    method: "post",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ username, password }),
+  });
 
 export default {
-    records: {
-        all: allRecordsFn,
-        create: null,
-        delete: null,
-    },
-    auth: {
-        login: loginFn,
-        register: null,
-        me: getMeFn
-    }
-}
+  auth: {
+    login: loginFn,
+    register: registerFn,
+    me: getMeFn,
+  },
+  courses: {
+    all: coursesAllFn,
+  },
+  records: {
+    all: recordsAllFn,
+    get: recordGetFn,
+    create: recordCreateFn,
+    delete: recordDeleteFn,
+  },
+};

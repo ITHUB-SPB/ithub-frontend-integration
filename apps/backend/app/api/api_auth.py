@@ -12,10 +12,6 @@ auth_router = APIRouter(prefix='/auth', tags=['Аккаунты'])
 	'/',
 	summary='Регистрация',
 	status_code=201,
-	responses={
-		status.HTTP_409_CONFLICT: {'description': 'Выбранный юзернейм занят'},
-		status.HTTP_422_UNPROCESSABLE_CONTENT: {'description': 'Данные не валидны'},
-	},
 )
 def register(
 	session: SessionDatabase,

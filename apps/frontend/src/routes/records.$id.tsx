@@ -1,90 +1,75 @@
-import { useState, useEffect } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
-type Record = {
-  id: string
-  course: string
-  user: string
-}
+import apiClient from "#/api/client";
+import type { RecordItem } from "#/types";
 
-export const Route = createFileRoute('/records/$id')({
+export const Route = createFileRoute("/records/$id")({
   component: RecordDetails,
-})
+});
 
 function RecordDetails() {
-  const { id } = Route.useParams()
+  const { id } = Route.useParams();
 
-  const [record, setRecord] = useState<Record | null>(null)
-  const [isLoading, setLoading] = useState<boolean>(false)
-  const [error, setError] = useState<Error | null>(null)
+  const [record, setRecord] = useState<RecordItem | null>(null);
+  const [isLoading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    loadRecord()
-  }, [])
+    let cancelled = false;
 
-  const getRecord = async () => {
-    try {
-      const url = new URL(`/records/${id}`, 'http://127.0.0.1:8000')
+    const loadRecord = async () => {
+      try {
+        setLoading(true);
+        setError(null);
 
-      const response = await fetch(url.toString())
+        const result = await apiClient.records.get({
+          id: Number(id),
+        });
 
-      if (response.status === 404) {
-        throw new Error('Запись не найдена')
+        if (!cancelled) {
+          setRecord(result);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Не удалось загрузить запись",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
+    };
 
-      if (!response.ok) {
-        throw new Error('Сетевая ошибка')
-      }
+    void loadRecord();
 
-      return await response.json()
-    } catch (error) {
-      console.error(error)
-      throw error
-    }
-  }
-
-  const loadRecord = async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const record = await getRecord()
-      setRecord(record)
-    } catch (error: unknown) {
-      setError(error as Error)
-    }
-    setLoading(false)
-  }
-
-  if (error) {
-    return (
-      <div className="p-8">
-        <h1 className="text-4xl font-bold">FastAPI Integration</h1>
-        <Link to="/">Все записи</Link>
-        <p>Ошибка: {error.message} </p>
-      </div>
-    )
-  }
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   return (
-    <div className="p-8">
+    <main className="p-8">
       <h1 className="text-4xl font-bold">FastAPI Integration</h1>
 
-      {isLoading ? (
-        <div className="p-8">
-          <h1 className="text-4xl font-bold">FastAPI Integration</h1>
-          <p>Загрузка...</p>
-        </div>
-      ) : (
-        <article>
-          <header>Запись</header>
-          <main>
-            <p>{record?.course}</p>
-            <p>{record?.user}</p>
-          </main>
-        </article>
-      )}
+      <Link to="/records">Все записи</Link>
 
-      <Link to="/">Все записи</Link>
-    </div>
-  )
+      {isLoading ? (
+        <p aria-busy="true">Загрузка...</p>
+      ) : error ? (
+        <p role="alert">Ошибка: {error}</p>
+      ) : record ? (
+        <article>
+          <h2>Запись №{record.id}</h2>
+          <p>Курс: {record.course.title}</p>
+          <p>Пользователь: {record.author.username}</p>
+          <p>Дата создания: {new Date(record.created_at).toLocaleString()}</p>
+        </article>
+      ) : null}
+    </main>
+  );
 }
